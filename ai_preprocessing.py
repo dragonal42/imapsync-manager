@@ -119,6 +119,7 @@ async def provider_call(account, key, metadata, active, call, progress, engine="
     legacy_mistral = engine == 'Mistral' and not account.get('owner')
     prefix = engine.lower()
     model = provider_model(engine, account)
+    account = ai_quotas.effective_settings(engine, model, account)
     interval = 1 / float(account.get(prefix + '_rps', 1 if engine == 'Mistral' else .2))
     rpm = account.get(prefix + '_rpm', 0)
     if rpm:
@@ -709,7 +710,7 @@ async def _preprocess(account, token, key, active, read_state, save_state, progr
                     metadata = compact_message(content)
                     record = (uid, arrived, metadata)
                     candidate = envelope(pending + [record])
-                    tpm = account.get(engine.lower() + "_tpm", 0)
+                    tpm = ai_quotas.effective_settings(engine, provider_model(engine, account), account).get(engine.lower() + "_tpm", 0)
                     if pending and (len(pending) >= batch_size or len(json.dumps(candidate).encode()) > MAX_BATCH_BYTES or (tpm and request_estimate(engine, candidate) > tpm)):
                         await flush_batch()
                     pending.append(record)

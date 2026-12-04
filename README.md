@@ -311,3 +311,9 @@ Les dossiers source peuvent être parcourus par nom en ordre croissant, décrois
 Saisir un motif d’exclusion par ligne : `comptable *` ignore les dossiers dont le nom commence par « comptable » suivi d’une espace, y compris leurs sous-dossiers. Les motifs sont insensibles à la casse ASCII et les autres signes sont traités comme du texte. Pour cibler un chemin, utiliser le séparateur IMAP du serveur source (`.` ou `/`). Le périmètre de l’antispam est indépendant.
 
 Dans /manual, **Extraction des dossiers** liste les dossiers sélectionnables via IMAP LIST sans lire les messages. Cochez les dossiers puis ajoutez-les aux exclusions manuelles ou copiez les motifs dans une configuration. Un motif généré comme `=INBOX.ALLIANZ` cible ce chemin source exact, même si le dossier devient `ALLIANZ` sur Gmail. Le préfixe `=` désactive le joker pour ce motif et ne couvre pas les sous-dossiers.
+
+### Catalogue Mistral
+
+Les paramètres IA proposent des modèles tout en conservant la saisie libre. Le catalogue `static/mistral_models.json` conserve le relevé utilisateur du 04/12/2026, région UE : DeepSeek V4.1 Flash 1017 (1 RPS, TPM non communiqué), GLM 5.3 Flash (1 RPS, 6 666 TPM), Medium latest (1 RPS, 20 000 TPM). Ces plafonds sont appliqués côté serveur même si les quotas locaux sont plus élevés ; les limites locales plus faibles restent prioritaires. Aucun quota non fourni n’est inventé.
+
+Les estimations affichées sont en USD, sur 1 000 emails à 1 000 tokens d’entrée et 50 de sortie chacun, hors taxes, change, majoration régionale, cache et nouvelles tentatives. Source tarifaire : https://docs.mistral.ai/inference/pricing?currency=usd (consultée le 04/12/2026). Les lots de l’application ne sont pas l’API Batch bénéficiant d’un autre tarif. Medium latest ne reçoit pas de tarif garanti car son alias est évolutif. Le catalogue ne garantit ni l’accès ni le solde d’un compte.
