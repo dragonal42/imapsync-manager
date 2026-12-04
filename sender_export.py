@@ -72,7 +72,7 @@ async def extract_senders(account, whitelist, active, progress):
     def failure(detail):
         hint = (' Vérifiez le nom IMAP exact du dossier Envoyés : Sent, INBOX.Sent ou [Gmail]/Sent Mail selon le serveur.'
                 if stage.startswith('Ouverture') else '')
-        return PreprocessingError(f'Extraction incomplète — {stage} : {diagnostic(detail)}.{hint} Aucun message modifié.')
+        return PreprocessingError(f'Extraction incomplète : {stage} : {diagnostic(detail)}.{hint} Aucun message modifié.')
 
     def checked(result):
         if result[0] != 'OK':

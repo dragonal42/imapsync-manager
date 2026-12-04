@@ -5,7 +5,7 @@
   "models": [
     {
       "id": "zai-glm-5-3-flash",
-      "label": "GLM 5.3 Flash — économique (PDF)",
+      "label": "GLM 5.3 Flash : économique",
       "rps": 1,
       "tpm": 6666,
       "input_price": 0.15,
@@ -14,7 +14,7 @@
     },
     {
       "id": "deepseek-v4-1-flash-1017",
-      "label": "DeepSeek V4.1 Flash (PDF)",
+      "label": "DeepSeek V4.1 Flash",
       "rps": 1,
       "tpm": null,
       "input_price": 0.3,
@@ -23,7 +23,7 @@
     },
     {
       "id": "mistral-medium-latest",
-      "label": "Mistral Medium — ancien modèle, non conseillé",
+      "label": "Mistral Medium : ancien modèle, non conseillé",
       "rps": 1,
       "tpm": 20000,
       "input_price": null,
@@ -32,7 +32,7 @@
     },
     {
       "id": "mistral-small-2603",
-      "label": "Mistral Small 4 — compromis conseillé",
+      "label": "Mistral Small 4 : compromis conseillé",
       "rps": null,
       "tpm": null,
       "input_price": 0.15,
@@ -41,7 +41,7 @@
     },
     {
       "id": "mistral-small-latest",
-      "label": "Mistral Small — alias évolutif",
+      "label": "Mistral Small : alias évolutif",
       "rps": null,
       "tpm": null,
       "input_price": 0.15,
@@ -50,7 +50,7 @@
     },
     {
       "id": "ministral-8b-latest",
-      "label": "Ministral 3 8B — test à petit prix",
+      "label": "Ministral 3 8B : test à petit prix",
       "rps": null,
       "tpm": null,
       "input_price": 0.15,
@@ -59,7 +59,7 @@
     },
     {
       "id": "ministral-14b-latest",
-      "label": "Ministral 3 14B — économique",
+      "label": "Ministral 3 14B : économique",
       "rps": null,
       "tpm": null,
       "input_price": 0.2,

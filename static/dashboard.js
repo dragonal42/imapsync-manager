@@ -24,7 +24,7 @@
                 const result = await fetch('/api/logs/' + encodeURIComponent(element.dataset.runningLog));
                 if (!result.ok || result.redirected) continue;
                 const run = await result.json();
-                element.textContent = label(run.status) + ' — Voir le journal';
+                element.textContent = label(run.status) + ' : Voir le journal';
                 if (run.finished) delete element.dataset.runningLog;
             }
         } catch (_) { /* Retry after temporary network failures. */ }

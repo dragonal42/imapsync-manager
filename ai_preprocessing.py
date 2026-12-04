@@ -564,7 +564,7 @@ async def _preprocess(account, token, key, active, read_state, save_state, progr
                     quarantine = 'INBOX' + (quarantine_delimiter or '/') + '_03-Suspects'
                 stopped()
                 if dry:
-                    progress(f"UID {uid_text} : {verdict} — simulation, aucun déplacement ni marquage comme traité.")
+                    progress(f"UID {uid_text} : {verdict} : simulation, aucun déplacement ni marquage comme traité.")
                     return
                 checked(await call(client.select, quote_mailbox(folder)))
                 if client.response("UIDVALIDITY")[1][0] != validity:
@@ -603,7 +603,7 @@ async def _preprocess(account, token, key, active, read_state, save_state, progr
                     progress({"blacklist_moved": True} if rule == "blacklist" else ({"rspamd_moved": True} if verdict == 'rspamd_spam' else {"quarantined": True}))
                 state[uid_text] = "done"
                 save_state(identity, state)
-                progress(f"UID {uid_text} : {verdict}" + (f" — déplacé dans {quarantine}." if verdict in ("spam", "scam", "blacklist", "rspamd_spam") else " — conservé."))
+                progress(f"UID {uid_text} : {verdict}" + (f" : déplacé dans {quarantine}." if verdict in ("spam", "scam", "blacklist", "rspamd_spam") else " : conservé."))
 
             engine = account.get("sMoteurIA", "Mistral")
             batch_size = max(1, min(50, int(account.get(engine.lower() + "_batch_size", 1))))
@@ -672,7 +672,7 @@ async def _preprocess(account, token, key, active, read_state, save_state, progr
                         state[uid_text] = "done"
                         save_state(identity, state)
                     progress({"whitelisted": True})
-                    progress(f"UID {uid_text} : WhiteList — accepté sans IA.")
+                    progress(f"UID {uid_text} : WhiteList : accepté sans IA.")
                     continue
                 quarantine = ai_quarantine
                 if rule == "blacklist":
