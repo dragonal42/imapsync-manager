@@ -1,0 +1,70 @@
+{
+  "updated": "2026-12-04",
+  "currency": "USD",
+  "pricing_url": "https://docs.mistral.ai/inference/pricing?currency=usd",
+  "models": [
+    {
+      "id": "zai-glm-5-3-flash",
+      "label": "GLM 5.3 Flash — économique (PDF)",
+      "rps": 1,
+      "tpm": 6666,
+      "input_price": 0.15,
+      "output_price": 0.5,
+      "origin": "PDF utilisateur, région UE"
+    },
+    {
+      "id": "deepseek-v4-1-flash-1017",
+      "label": "DeepSeek V4.1 Flash (PDF)",
+      "rps": 1,
+      "tpm": null,
+      "input_price": 0.3,
+      "output_price": 1.2,
+      "origin": "PDF utilisateur, région UE ; TPM non communiqué"
+    },
+    {
+      "id": "mistral-medium-latest",
+      "label": "Mistral Medium — ancien modèle, non conseillé",
+      "rps": 1,
+      "tpm": 20000,
+      "input_price": null,
+      "output_price": null,
+      "origin": "PDF utilisateur, région UE ; Medium 3.5 déprécié, alias et tarif à vérifier"
+    },
+    {
+      "id": "mistral-small-2603",
+      "label": "Mistral Small 4 — compromis conseillé",
+      "rps": null,
+      "tpm": null,
+      "input_price": 0.15,
+      "output_price": 0.6,
+      "origin": "Documentation officielle ; quotas à renseigner dans votre console"
+    },
+    {
+      "id": "mistral-small-latest",
+      "label": "Mistral Small — alias évolutif",
+      "rps": null,
+      "tpm": null,
+      "input_price": 0.15,
+      "output_price": 0.6,
+      "origin": "Alias de Small 4 au 04/12/2026 ; quotas non fournis dans le PDF"
+    },
+    {
+      "id": "ministral-8b-latest",
+      "label": "Ministral 3 8B — test à petit prix",
+      "rps": null,
+      "tpm": null,
+      "input_price": 0.15,
+      "output_price": 0.15,
+      "origin": "Documentation officielle ; quotas à renseigner dans votre console"
+    },
+    {
+      "id": "ministral-14b-latest",
+      "label": "Ministral 3 14B — économique",
+      "rps": null,
+      "tpm": null,
+      "input_price": 0.2,
+      "output_price": 0.2,
+      "origin": "Documentation officielle ; quotas à renseigner dans votre console"
+    }
+  ]
+}

@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import requests
+from ai_quotas import MISTRAL_CATALOG
 from ai_preprocessing import preprocess, PreprocessingError, TECHNICAL_FOLDER_EXCLUDE, AI_ENGINES, provider_model
 from run_logging import RunMetrics
 from sender_export import extract_senders, extract_folders
@@ -965,7 +966,7 @@ async def ai_settings_page(request: Request, owner: str = ""):
     config = load_config()
     target = ai_target(request, config, owner)
     return render(request, "ai_settings.html", target=target,
-                  ai=user_ai_settings(config, target['email']))
+                  ai=user_ai_settings(config, target['email']), mistral_catalog=MISTRAL_CATALOG)
 
 
 @app.post("/magic-link/settings")

@@ -14,8 +14,19 @@
 <label>Clé API {{ name }} — {{ 'configurée' if ai.get('sApiKey' ~ name) else 'non configurée' }}<input type="password" name="sApiKey{{ name }}" autocomplete="new-password" maxlength="4096"></label>
 <label class="check-label"><input type="checkbox" name="clear_sApiKey{{ name }}"> Effacer la clé {{ name }}</label>
 <p class="muted">Laisser vide pour conserver la clé.</p>
-<label>Modèle {{ name }}<input name="{{ provider }}_model" value="{{ ai[provider ~ '_model'] }}" maxlength="128" required></label>
-<label>Requêtes par seconde (RPS)<input type="number" name="{{ provider }}_rps" value="{{ ai[provider ~ '_rps'] }}" min="0.01" max="100" step="0.01" required></label>
+{% if provider == 'mistral' %}
+<label>Choisir un modèle Mistral<select id="mistral-preset">
+<option value="">Modèle personnalisé / conserver la saisie</option>
+{% for model in mistral_catalog.models %}<option value="{{ model.id }}" {% if ai.mistral_model == model.id %}selected{% endif %}>{{ model.label }}</option>{% endfor %}
+</select></label>
+<p>Conseil : commencez par <strong>Mistral Small 4</strong> pour un compromis coût/qualité, puis comparez en simulation avec <strong>Ministral 8B</strong> ou <strong>GLM Flash</strong>. Aucun modèle ne garantit la détection de toutes les arnaques.</p>
+<p id="mistral-model-info" role="status"></p>
+<p class="muted">Les trois profils du PDF sont conservés sans modifier automatiquement votre modèle actuel. Les autres modèles proposés exigent de vérifier leurs quotas dans votre compte. Un crédit de 10 € ne change pas les quotas.</p>
+<a href="https://docs.mistral.ai/inference/pricing?currency=usd" target="_blank" rel="noopener noreferrer">Tarifs officiels Mistral ↗</a>
+<script id="mistral-catalog" type="application/json">{{ mistral_catalog|tojson }}</script>
+{% endif %}
+<label>Modèle {{ name }}<input name="{{ provider }}_model" value="{{ ai[provider ~ '_model'] }}" maxlength="128" required></label>{% if provider == 'mistral' %}<p class="muted">Identifiant libre : vous pouvez toujours saisir un modèle personnalisé. Les alias « latest » peuvent évoluer.</p>{% endif %}
+<label>Requêtes par seconde (RPS)<input type="number" name="{{ provider }}_rps" value="{{ ai[provider ~ '_rps'] }}" min="0.01" max="100" step="any" required></label>
 <label>Emails maximum par lot {{ name }}<input type="number" name="{{ provider }}_batch_size" value="{{ ai[provider ~ '_batch_size'] }}" min="1" max="50" step="1" required></label>
 <p class="muted">Pour toutes les configurations et analyses manuelles de cet utilisateur. Les lots peuvent diminuer selon le budget de tokens.</p>
 </div><div>{% for metric, label in [('rpm','Requêtes par minute (RPM)'),('rpd','Requêtes par jour (RPD)'),('tpm','Tokens par minute (TPM)')] %}
@@ -25,4 +36,4 @@
 </div></div></fieldset></div>{% endfor %}
 <p class="muted">Compteurs propres à cet utilisateur, partagés entre ses tâches et conservés après redémarrage. Les tokens sont estimés avant l’appel et contrôlés avec la consommation retournée. Gemini, Claude et OpenAI : attente progressive 2, 4, 8 secondes après 429 ; Mistral : 60 secondes. Retry-After est prioritaire. Une limite quotidienne atteinte arrête l’analyse, sans bloquer le transfert configuré.</p>
 <button class="save-button"><span class="save-icon">✓</span> Enregistrer les paramètres IA</button></form></div></section>
-{% endblock %}
+<script defer src="/static/mistral_settings.js"></script>{% endblock %}

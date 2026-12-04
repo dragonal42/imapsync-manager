@@ -1,5 +1,7 @@
 """Local shared quota reservations, persisted before sending a provider request."""
 import asyncio
+import json
+from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import secrets
@@ -9,6 +11,22 @@ from datetime import timedelta
 from email.utils import parsedate_to_datetime
 
 _provider_memory = {}
+
+
+MISTRAL_CATALOG = json.loads((Path(__file__).parent / "static" / "mistral_models.json").read_text(encoding="utf-8"))
+
+
+def effective_settings(engine, model, settings):
+    result = dict(settings)
+    if engine != "Mistral":
+        return result
+    preset = next((row for row in MISTRAL_CATALOG["models"] if row["id"] == model), {})
+    for metric in ("rps", "tpm"):
+        limit = preset.get(metric)
+        if limit:
+            current = result.get("mistral_" + metric)
+            result["mistral_" + metric] = min(current, limit) if current else limit
+    return result
 
 
 def provider_feedback(engine, response):
@@ -133,6 +151,7 @@ class QuotaExceeded(Exception):
 
 
 async def reserve(engine, model, settings, estimate, active, progress, read, save):
+    settings = effective_settings(engine, model, settings)
     prefix = engine.lower()
     key = (settings['owner'] + ':' if settings.get('owner') else '') + engine + ':' + model
     rpm = settings.get(prefix + '_rpm', 0)
