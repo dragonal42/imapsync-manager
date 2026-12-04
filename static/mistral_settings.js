@@ -17,7 +17,7 @@
             }
             if (preset.rps != null) document.querySelector('[name=mistral_rpm]').value = Math.floor(preset.rps * 60);
         }
-        let text = preset.origin + '. RPS : ' + (preset.rps ?? 'non communiqué') +
+        let text = 'Limites du modèle : RPS ' + (preset.rps ?? 'non communiqué') +
             ' ; TPM : ' + (preset.tpm ?? 'non communiqué') + '. ';
         if (preset.input_price != null && preset.output_price != null) {
             const price = (1000 * preset.input_price + 50 * preset.output_price) / 1000;
@@ -28,7 +28,7 @@
         } else {
             text += 'Prix non confirmé pour cet alias : estimation indisponible.';
         }
-        text += ' Les limites du PDF sont aussi appliquées côté serveur ; des réglages locaux plus faibles restent prioritaires.';
+        text += ' Vos limites plus faibles restent prioritaires.';
         info.textContent = text;
     }
     select.addEventListener('change', () => {

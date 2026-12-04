@@ -112,7 +112,7 @@ class RunMetrics:
             count = str(d['transferred']) if d['transferred'] is not None else 'non communiqué'
             lines.append('Emails transférés par imapsync : ' + count + '.')
         else:
-            lines.append('Vérification de la source uniquement — sans synchronisation.')
+            lines.append('Vérification de la source uniquement : sans synchronisation.')
         if d['ai_enabled']:
             for scan in d['folders'].values():
                 lines.append(f"Dossier IA {scan['folder']} | Nb présents : {scan['total']} | Nb non lus non supprimés : {scan['unread']} | Nb candidats SINCE : {scan['candidates']} | Nb déjà traités : {scan['already_done']} | Nb hors période exacte : {scan['too_old']}")
@@ -132,7 +132,7 @@ class RunMetrics:
                         reports = d['usage_reports'][key]
                         suffix = f" (partiel : {reports}/{d['ai_calls']} appels)" if reports < d['ai_calls'] else ''
                         values.append(f'{label} : {count}{suffix}')
-                lines.append(f"Consommation IA en tokens — cumul de cette exécution ({d['ai_calls']} appels) : " + (' ; '.join(values) if values else 'non communiquée') + '.')
+                lines.append(f"Consommation IA en tokens : cumul de cette exécution ({d['ai_calls']} appels) : " + (' ; '.join(values) if values else 'non communiquée') + '.')
                 lines.append('Coût monétaire : non communiqué par le fournisseur (aucune estimation).')
         if d['returncode'] is not None:
             lines.append(f"Code de retour imapsync : {d['returncode']}.")

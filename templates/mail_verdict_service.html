@@ -1,19 +1,19 @@
-{% extends 'base.html' %}{% block content %}<h1>Service de diagnostic email — test</h1>
+{% extends 'base.html' %}{% block content %}<h1>Service de diagnostic email : test</h1>
 <p>Boîte dédiée : analyse des messages reçus puis compte rendu au champ From du message soumis. Les messages lus sont aussi examinés. Aucun message n’est envoyé en simulation. Un résultat incertain reste dans la boîte.</p>
 <p class="muted">Le fournisseur IA reçoit aussi jusqu’à 1 000 caractères du texte décodé et les libellés de liens avec leurs domaines. Aucun lien n’est ouvert et aucune pièce jointe n’est transmise à l’IA.</p>
 <form class="action-form" action="/admin/mail-verdict/save" method="post" data-toast="Service enregistré" data-redirect="/dashboard">
 {% with side='1', title='Source du service' %}<fieldset id="side{{ side }}" ><legend>{{ title }}</legend><label>Serveur IMAP<input name="host{{ side }}" value="{{ account.get('host' ~ side,'') }}" required></label><label>Identifiant IMAP<input name="user{{ side }}" value="{{ account.get('user' ~ side,'') }}" required></label>
 <label>Authentification de la messagerie<select name="authmech{{ side }}" data-auth-side="{{ side }}"><option value="PLAIN">Mot de passe IMAP</option><option value="XOAUTH2" {% if account.get('authmech' ~ side) == 'XOAUTH2' %}selected{% endif %}>Connexion OAuth2</option></select></label>
-<label>Mot de passe IMAP<input type="password" id="pass{{ side }}" name="pass{{ side }}" autocomplete="new-password" {% if account.get('authmech' ~ side) == 'XOAUTH2' %}disabled{% endif %}></label><p class="muted">En modification, laissez les secrets vides pour conserver les valeurs enregistrées.</p>
+<label><span class="{{ 'credential-configured' if account.get('pass' ~ side) else 'credential-empty' }}">Mot de passe IMAP : {{ 'configuré' if account.get('pass' ~ side) else 'non configuré' }}</span><input type="password" id="pass{{ side }}" name="pass{{ side }}" autocomplete="new-password" {% if account.get('authmech' ~ side) == 'XOAUTH2' %}disabled{% endif %}></label><p class="muted">Laissez le mot de passe vide pour conserver celui déjà enregistré.</p>
 <div class="actions"><button type="button" class="oauth" data-provider="google" data-target="oauth2_token{{ side }}" {% if account.get('authmech' ~ side) != 'XOAUTH2' %}disabled{% endif %}>Connecter Google</button><button type="button" class="oauth" data-provider="microsoft" data-target="oauth2_token{{ side }}" {% if account.get('authmech' ~ side) != 'XOAUTH2' %}disabled{% endif %}>Connecter Microsoft</button></div>
 <p id="status_oauth2_token{{ side }}" class="oauth-status" role="status" aria-live="polite"></p><input type="hidden" id="oauth2_token{{ side }}" name="oauth2_token{{ side }}"><input type="hidden" id="refresh_oauth2_token{{ side }}" name="refresh_oauth2_token{{ side }}"><input type="hidden" id="provider_oauth2_token{{ side }}" name="provider_oauth2_token{{ side }}">
 <button type="button" class="secondary" data-service-test="imap">Tester la connexion IMAP</button>
 </fieldset>{% endwith %}
-<section><h2>Envoi des comptes rendus — SMTP de la boîte source</h2><div class="grid">
+<section><h2>Envoi des comptes rendus : SMTP de la boîte source</h2><div class="grid">
 <label>Adresse email de la boîte source (expéditeur)<input type="email" name="smtp_from" value="{{ account.get('smtp_from', account.get('user1','')) }}" maxlength="254" required></label>
 <label>Serveur SMTP<input name="smtp_host" value="{{ account.get('smtp_host','') }}" maxlength="255" required></label>
 <label>Identifiant SMTP<input name="smtp_user" value="{{ account.get('smtp_user',account.get('user1','')) }}" maxlength="255" autocomplete="username"></label>
-<label>Mot de passe SMTP<input type="password" name="smtp_password" autocomplete="new-password"></label>
+<label><span class="{{ 'credential-configured' if account.get('smtp_password') else 'credential-empty' }}">Mot de passe SMTP : {{ 'configuré' if account.get('smtp_password') else 'non configuré' }}</span><input type="password" name="smtp_password" autocomplete="new-password"></label>
 <label>Port SMTP<input type="number" name="smtp_port" value="{{ account.get('smtp_port',587) }}" min="1" max="65535" required></label>
 <label>Sécurité<select name="smtp_security"><option value="starttls" {% if account.get('smtp_security','starttls') == 'starttls' %}selected{% endif %}>STARTTLS (TLS, généralement port 587)</option><option value="ssl" {% if account.get('smtp_security') == 'ssl' %}selected{% endif %}>SSL/TLS (généralement port 465)</option></select></label>
 </div><p class="muted">Renseignez le SMTP autorisé à envoyer avec l’adresse de cette boîte. Un mot de passe vide conserve celui enregistré. Selon le fournisseur, utilisez un mot de passe d’application pour le SMTP, même avec une source IMAP connectée via OAuth2.</p>
@@ -27,7 +27,7 @@
 <label>Intervalle en minutes<input type="number" name="sync_interval" value="{{ account.get('sync_interval',5) }}" min="5" max="10080" step="5" required></label>
 <label>Moteur IA<select name="sMoteurIA">{% for engine in ['Mistral','Gemini','Claude','OpenAI'] %}<option {% if account.get('sMoteurIA','Mistral') == engine %}selected{% endif %}>{{ engine }}</option>{% endfor %}</select></label>
 </div><label class="check"><input type="checkbox" name="use_rspamd" {% if account.get('use_rspamd') %}checked{% endif %}> Ajouter le score Rspamd avant l’analyse IA</label>
-<label class="check"><input type="checkbox" name="simulation" {% if account.get('simulation',True) %}checked{% endif %}> Simulation — analyser sans envoyer ni supprimer</label>
+<label class="check"><input type="checkbox" name="simulation" {% if account.get('simulation',True) %}checked{% endif %}> Simulation : analyser sans envoyer ni supprimer</label>
 <p>Les clés, modèles et quotas sont ceux de l’administrateur principal ; les verdicts sont envoyés par le SMTP renseigné ci-dessus. Le score numérique est fourni uniquement si Rspamd est activé. Sa simulation globale reste prioritaire. Les listes blanche/noire ne court-circuitent pas le diagnostic de ce service.</p>
 <p>Un seul dossier, sans récursion. Les réponses automatiques et listes de diffusion sont ignorées. Une adresse From peut être usurpée : utilisez une boîte de soumission dédiée. Le message est supprimé par UID après acceptation SMTP, sans toucher aux autres messages marqués supprimés. En cas d’envoi ambigu, aucun renvoi automatique ; vérifier les traces SMTP.</p>
 <button class="save-button"><span class="save-icon">✓</span> Enregistrer</button></section></form>

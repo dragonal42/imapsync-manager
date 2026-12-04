@@ -302,7 +302,7 @@ def email_preview_png(raw, dangerous=False):
         draw.rectangle((0, 0, width, 65), fill='#ffdc36')
         for x in range(0, width, 60):
             draw.polygon([(x, 0), (x + 22, 0), (x + 44, 12), (x + 22, 12)], fill='#181818')
-        draw.text((24, 20), 'SCÈNE DE CRIME — MESSAGE DANGEREUX', fill='#181818', font=title)
+        draw.text((24, 20), 'SCÈNE DE CRIME : MESSAGE DANGEREUX', fill='#181818', font=title)
     else:
         draw.rectangle((0, 0, width, 65), fill='#e8eff7')
         draw.text((24, 17), 'Aperçu du message', fill='#182e43', font=title)
