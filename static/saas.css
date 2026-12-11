@@ -490,10 +490,24 @@ select {
 
 .credential-configured{color:#15803d;font-weight:700}.credential-empty{color:#111;font-weight:600}.credential-danger{color:#b91c1c;font-weight:700}
 
-#contact-table{font-size:.9rem;border:1px solid #c7d9eb;border-radius:8px;margin:12px 0}
-#contact-table input{margin:0;min-width:0;padding:4px;font-size:inherit}
-#contact-table input[type=checkbox]{width:18px;height:18px;min-height:18px;margin:4px;display:inline-block}
-#contact-table .tabulator-cell{padding:9px 7px}
+#contact-table{font-size:13px;line-height:1.35;border:1px solid #aebed0;border-radius:8px;margin:12px 0;background:#fff}
+#contact-table .tabulator-header{background:#243e59;color:#fff;border-bottom:2px solid #102b46;font-weight:700}
+#contact-table .tabulator-header .tabulator-col{background:#243e59;border-right:1px solid #526981}
+#contact-table .tabulator-header .tabulator-col:hover{background:#304e6c}
+#contact-table .tabulator-header .tabulator-col-content{padding:7px 6px}
+#contact-table .tabulator-header .tabulator-col-title{line-height:18px}
+#contact-table .tabulator-header .tabulator-arrow{border-bottom-color:#dbeafe;border-top-color:#dbeafe}
+#contact-table input{margin:0;min-width:0;min-height:0;padding:3px 6px !important;font-size:13px !important;line-height:18px;border-radius:4px}
+#contact-table .tabulator-header-filter{margin-top:5px}
+#contact-table .tabulator-header-filter input{height:28px;background:#fff;color:#182e43;border:1px solid #91a9c2}
+#contact-table input[type=checkbox]{appearance:auto;width:16px;height:16px;min-height:0;max-width:16px;margin:0;padding:0 !important;display:inline-block;vertical-align:middle;accent-color:#1769aa;border-radius:2px}
+#contact-table .tabulator-row{background:#fff;color:#182e43;min-height:34px;border-bottom:1px solid #e0e7ef}
+#contact-table .tabulator-row.tabulator-row-even{background:#f5f8fc}
+#contact-table .tabulator-row.tabulator-selected{background:#e2eefb}
+#contact-table .tabulator-row.tabulator-selected:hover,#contact-table .tabulator-row:hover{background:#d2e5f8}
+#contact-table .tabulator-cell{padding:7px 6px;line-height:18px;border-right:1px solid #d6e0eb}
+#contact-table .tabulator-cell.tabulator-editing{padding:0;border:2px solid #1769aa;background:#fff}
+#contact-table .tabulator-cell.tabulator-editing input{height:100%;background:#fff;color:#182e43}
 #contact-results{margin-top:24px}
 .contact-selection{margin:12px 0}
 .manual-dialog .manual-dialog-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 12px 0;grid-column:1/-1}

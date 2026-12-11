@@ -143,7 +143,7 @@ function showContacts(contacts, id) {
     const data = contacts.map((contact, index) => ({...contact, _id: index + 1,
         display_name: cleanContactName(contact.display_name), first_name: cleanContactName(contact.first_name), last_name: cleanContactName(contact.last_name)}));
     contactTable = new Tabulator('#contact-table', {
-        data, index: '_id', height: '440px', layout: 'fitDataStretch', editTriggerEvent: 'click',
+        data, index: '_id', height: '440px', rowHeight: 34, layout: 'fitDataStretch', editTriggerEvent: 'click',
         selectableRows: 'highlight', selectableRowsPersistence: true,
         placeholder: 'Aucun contact à afficher',
         columnDefaults: {formatter: 'plaintext', headerFilter: 'input', minWidth: 140},
