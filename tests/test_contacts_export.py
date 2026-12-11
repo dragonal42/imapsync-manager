@@ -1,0 +1,108 @@
+import asyncio
+import copy
+from email.message import EmailMessage
+from unittest.mock import AsyncMock
+
+import pytest
+
+import main
+import sender_export
+from contacts_export import recipients, enrich_contacts, vcards, validate_contacts
+from test_sender_export import Mailbox
+from test_tenants import env, client
+
+
+def sample_message():
+    message = EmailMessage()
+    message['From'] = 'Sender <owner@example.org>'
+    message['To'] = 'Alice Dupont <alice@example.org>, "Martin, Jean" <jean@example.org>'
+    message['Cc'] = 'Hidden <cc@example.org>'
+    message.set_content('Bonjour Alice,\n\nEmail: owner@example.org\nSociété: Ma société\nTél: 01 22 33 44 55\n\n'
+                        '> Email: alice@example.org\n> Société: Société Alice\n> Tél: +33 6 11 22 33 44')
+    card = ('BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jean Martin\r\nN:Martin;Jean;;;\r\n'
+            'ORG:Société Exemple\r\nEMAIL:jean@example.org\r\nTEL;VALUE=text:+33 1 11 22 33 44\r\nEND:VCARD\r\n'
+            'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Someone else\r\nEMAIL:stranger@example.org\r\nEND:VCARD\r\n')
+    message.add_attachment(card.encode(), maintype='text', subtype='vcard', filename='contacts.vcf')
+    return message.as_bytes()
+
+
+def test_extraction_never_assigns_own_signature_or_cc_to_contact():
+    raw = sample_message()
+    targets = recipients(raw, set())
+    assert set(targets) == {'alice@example.org', 'jean@example.org'}
+    assert targets['alice@example.org']['first_name'] == ''
+    assert targets['jean@example.org']['first_name'] == 'Jean'
+    extra = enrich_contacts(raw, set(targets))
+    assert set(extra) == set(targets)
+    assert extra['alice@example.org']['company'] == 'Société Alice'
+    assert extra['alice@example.org']['phone'] == '+33 6 11 22 33 44'
+    assert extra['jean@example.org']['last_name'] == 'Martin'
+    assert extra['jean@example.org']['company'] == 'Société Exemple'
+    assert '01 22 33 44 55' not in str(extra)
+    assert recipients(raw, {'alice@example.org'}).keys() == {'jean@example.org'}
+
+
+def test_vcard_roundtrip_escapes_utf8_folds_and_rejects_injection():
+    from contacts_export import card_contacts
+    row = dict(email='a@example.org', display_name='É' * 100, first_name='Alain', last_name='Dupont',
+               company='Exemple; Société, SA', phone='+33 6 11 22 33 44')
+    data = vcards([row])
+    assert data.startswith(b'BEGIN:VCARD\r\nVERSION:4.0\r\n')
+    assert all(len(line) <= 75 for line in data.split(b'\r\n'))
+    assert b'ORG:Exemple\\; Soci' in data
+    restored = card_contacts(data.decode(), {'a@example.org'})['a@example.org']
+    assert restored['display_name'] == row['display_name']
+    assert restored['company'] == row['company']
+    assert restored['first_name'] == row['first_name']
+    with pytest.raises(ValueError):
+        vcards([{**row, 'company': 'bad\r\nEND:VCARD'}])
+    with pytest.raises(ValueError):
+        validate_contacts([row, row])
+
+
+def test_advanced_inventory_uses_peek_size_limit_and_never_changes_messages(monkeypatch):
+    mailbox = Mailbox()
+    raw = sample_message()
+    def uid(command, *args):
+        mailbox.calls.append((command, args))
+        if command == 'SEARCH':
+            return 'OK', [b'42 43']
+        if args[1] == '(BODY.PEEK[HEADER.FIELDS (TO)])':
+            return 'OK', [(b'42', b'To: Alice Dupont <alice@example.org>, Jean <jean@example.org>\r\n\r\n')]
+        if args[1] == '(RFC822.SIZE)':
+            return 'OK', [b'42 (RFC822.SIZE ' + (str(len(raw)).encode() if args[0] == b'42' else b'900000') + b')']
+        assert args == (b'42', '(BODY.PEEK[])')
+        return 'OK', [(b'42', raw)]
+    mailbox.uid = uid
+    monkeypatch.setattr(sender_export.imaplib, 'IMAP4_SSL', lambda *args, **kwargs: mailbox)
+    account = dict(host1='mail', user1='owner', pass1='secret', sent_limit=2, contact_export=True)
+    contacts, count = asyncio.run(sender_export.extract_senders(account, set(), {'cancelled': False}, lambda _: None))
+    assert count == 2 and account['contact_bodies_skipped'] == 1
+    assert {row['email'] for row in contacts} == {'alice@example.org', 'jean@example.org'}
+    assert not any(command in {'STORE', 'COPY', 'EXPUNGE'} for command, _ in mailbox.calls)
+    assert mailbox.calls[-1][0] == 'LOGOUT'
+
+
+def test_contact_run_download_isolated_and_editable(env, monkeypatch):
+    async def extract(account, whitelist, active, progress):
+        assert account['contact_export'] and 'host2' not in account
+        return [dict(email='alice@example.org', display_name='Alice', first_name='', last_name='',
+                     company='', phone='', source='En-tête To')], 1
+    monkeypatch.setattr(main, 'extract_senders', extract)
+    alice = client('alice@example.com')
+    result = alice.post('/cgi-bin/imapsync', data={'action': 'contacts', 'host1': 'mail', 'user1': 'owner', 'password1': 'secret'})
+    assert result.status_code == 200
+    run_id = result.json()['run_id']
+    run = alice.get('/api/logs/' + run_id).json()
+    assert run['contact_export'] and run['finished']
+    endpoint = '/manual/contacts/' + run_id + '/vcard'
+    import json
+    payload = {'contacts': json.dumps([{**run['contacts'][0], 'company': 'Corrected'}])}
+    assert client('bob@example.com').post(endpoint, data=payload).status_code in {403, 404}
+    download = alice.post(endpoint, data=payload)
+    assert download.status_code == 200 and 'ORG:Corrected' in download.text
+    assert download.headers['content-type'].startswith('text/vcard')
+    assert download.headers['cache-control'] == 'no-store'
+    assert 'contacts.vcf' in download.headers['content-disposition']
+    assert main.load_config()['runs'][-1]['contacts'][0]['company'] == ''
+    assert alice.post(endpoint, data={'contacts':'bad JSON'}).status_code == 400
