@@ -106,3 +106,14 @@ def test_contact_run_download_isolated_and_editable(env, monkeypatch):
     assert 'contacts.vcf' in download.headers['content-disposition']
     assert main.load_config()['runs'][-1]['contacts'][0]['company'] == ''
     assert alice.post(endpoint, data={'contacts':'bad JSON'}).status_code == 400
+
+
+@pytest.mark.parametrize('wrapped', ["'Miliano Stéphane'", '"Miliano Stéphane"', '«Miliano Stéphane»', '“Miliano Stéphane”'])
+def test_names_lose_surrounding_quotes_without_damaging_internal_apostrophes(wrapped):
+    from contacts_export import name_fields, clean_name
+    assert name_fields(wrapped)['display_name'] == 'Miliano Stéphane'
+    assert clean_name("D'Angelo") == "D'Angelo"
+    row = dict(email='name@example.org', display_name=wrapped, first_name="'Stéphane'", last_name="'Miliano'", company='', phone='')
+    exported = vcards([row]).decode('utf-8')
+    assert 'FN:Miliano Stéphane' in exported
+    assert 'N:Miliano;Stéphane;;;' in exported

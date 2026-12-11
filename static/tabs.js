@@ -17,6 +17,7 @@ document.querySelectorAll('[data-tabs]').forEach(group => {
             panels[i].hidden = i !== index;
         });
         if (focus) tabs[index].focus();
+        group.dispatchEvent(new CustomEvent("tabs:changed", {detail: {id: panels[index].id}}));
     }
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => select(index));
@@ -36,6 +37,19 @@ document.querySelectorAll('[data-tabs]').forEach(group => {
         const index = panels.findIndex(panel => panel.contains(first));
         if (index >= 0) select(index);
     }, true);
-    select(0);
+    group.addEventListener('tabs:reveal', event => {
+        const index = panels.findIndex(panel => panel === event.detail || panel.contains(event.detail));
+        if (index >= 0) select(index);
+    });
+    function hashIndex() {
+        return panels.findIndex(panel => '#' + panel.id === location.hash);
+    }
+    if (group.hasAttribute('data-tab-hash')) {
+        window.addEventListener('hashchange', () => {
+            const index = hashIndex();
+            if (index >= 0) select(index);
+        });
+    }
+    select(group.hasAttribute('data-tab-hash') && hashIndex() >= 0 ? hashIndex() : 0);
     list.hidden = false;
 });
