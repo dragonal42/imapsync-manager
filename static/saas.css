@@ -490,4 +490,15 @@ select {
 
 .credential-configured{color:#15803d;font-weight:700}.credential-empty{color:#111;font-weight:600}.credential-danger{color:#b91c1c;font-weight:700}
 
-#contact-table input:not([type=checkbox]){min-width:145px;margin:0}#contact-table input[type=checkbox]{width:auto;margin:8px}#contact-table th{white-space:nowrap}#contact-results{margin-top:24px}
+#contact-table{font-size:.9rem;border:1px solid #c7d9eb;border-radius:8px;margin:12px 0}
+#contact-table input{margin:0;min-width:0;padding:4px;font-size:inherit}
+#contact-table input[type=checkbox]{width:18px;height:18px;min-height:18px;margin:4px;display:inline-block}
+#contact-table .tabulator-cell{padding:9px 7px}
+#contact-results{margin-top:24px}
+.contact-selection{margin:12px 0}
+.manual-dialog .manual-dialog-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 12px 0;grid-column:1/-1}
+.manual-dialog .manual-dialog-toolbar .swal2-actions{margin:0;gap:6px;flex-wrap:wrap}
+.manual-dialog .manual-dialog-toolbar .swal2-close{position:static;margin:0;width:36px;height:36px;font-size:28px;flex-shrink:0}
+.manual-dialog .swal2-html-container{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto}
+#manual-workspace .tabs{position:relative}
+@media(max-width:600px){.manual-dialog .manual-dialog-toolbar button{padding:8px;font-size:.85rem}}

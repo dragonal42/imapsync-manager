@@ -15,12 +15,20 @@ def clean(value, limit=200):
     return " ".join(str(value).replace("\x00", "").split())[:limit]
 
 
-def name_fields(name):
+def clean_name(name):
     name = clean(name)
+    pairs = {"'": "'", '"': '"', '«': '»', '“': '”', '‘': '’'}
+    while len(name) >= 2 and pairs.get(name[0]) == name[-1]:
+        name = name[1:-1].strip()
+    return name
+
+
+def name_fields(name):
+    name = clean_name(name)
     first, last = "", ""
     # Only explicit surname-first notation supplies structured names automatically.
     if name.count(",") == 1:
-        last, first = (clean(part) for part in name.split(",", 1))
+        last, first = (clean_name(part) for part in name.split(",", 1))
     return {"display_name": name, "first_name": first, "last_name": last}
 
 
@@ -84,8 +92,8 @@ def card_contacts(text, wanted):
                        **name_fields(unescape_vcard(data.get("FN", [""])[0])))
             if data.get("N"):
                 parts = split_vcard(data["N"][0])
-                row["last_name"] = clean(parts[0])
-                row["first_name"] = clean(parts[1]) if len(parts) > 1 else ""
+                row["last_name"] = clean_name(parts[0])
+                row["first_name"] = clean_name(parts[1]) if len(parts) > 1 else ""
             if data.get("ORG"):
                 row["company"] = clean(" ".join(split_vcard(data["ORG"][0])))
             if data.get("TEL"):
@@ -194,7 +202,7 @@ def validate_contacts(rows):
             limit = 254 if field == "email" else 200
             if not isinstance(value, str) or len(value) > limit or any(ord(c) < 32 or ord(c) == 127 for c in value):
                 raise ValueError("Un champ contient des caractères interdits ou dépasse la longueur autorisée.")
-            contact[field] = value.strip()
+            contact[field] = clean_name(value) if field in {"display_name", "first_name", "last_name"} else value.strip()
         email = contact["email"].lower()
         if not EMAIL.fullmatch(email) or email in emails:
             raise ValueError("Adresse email invalide ou dupliquée.")

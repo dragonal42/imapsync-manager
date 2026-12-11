@@ -1,3 +1,30 @@
+const manualAlert = Swal.mixin({
+    customClass: {popup: 'manual-dialog'},
+    showCloseButton: true,
+    closeButtonAriaLabel: 'Fermer',
+    didOpen: popup => {
+        const toolbar = document.createElement('div');
+        toolbar.className = 'manual-dialog-toolbar';
+        toolbar.append(Swal.getActions(), Swal.getCloseButton());
+        popup.prepend(toolbar);
+    }
+});
+function revealManualField(field) {
+    document.getElementById('manual-workspace').dispatchEvent(new CustomEvent('tabs:reveal', {detail: field}));
+}
+async function validateManualFields(names) {
+    for (const name of names) {
+        const field = manualForm.elements[name];
+        if (!field || field.disabled) continue;
+        if (!field.value.trim() || !field.checkValidity()) {
+            revealManualField(field);
+            await manualAlert.fire({title: 'Champ à vérifier', text: 'Complétez les champs requis et vérifiez les valeurs saisies.', icon: 'error', confirmButtonText: 'Revenir au champ'});
+            field.focus();
+            return false;
+        }
+    }
+    return true;
+}
 const manualForm = document.getElementById('manual-form');
 const runButton = document.getElementById('bt-sync');
 const aiButton = document.getElementById('bt-ai');
@@ -28,28 +55,27 @@ async function pollManual() {
         runButton.disabled = aiButton.disabled = sendersButton.disabled = contactsButton.disabled = !result.finished; stopButton.disabled = result.finished;
         if (result.finished) {
             sessionStorage.removeItem('imapsync-manual-run'); runId = null;
-            showToast('Exécution : ' + result.status, result.status === 'Succès' ? 'success' : 'info');
+            if (result.status === 'Erreur' || result.status === 'Succès avec avertissement') {
+                await manualAlert.fire({title: result.status === 'Erreur' ? 'Échec du traitement' : 'Traitement avec avertissement',
+                    text: (result.log || 'Consultez le journal pour les détails.').slice(-6000),
+                    icon: result.status === 'Erreur' ? 'error' : 'warning', confirmButtonText: 'Fermer'});
+            } else {
+                showToast('Exécution : ' + result.status, result.status === 'Succès' ? 'success' : 'info');
+            }
         } else setTimeout(pollManual, 1500);
     } catch (error) {
         runButton.disabled = aiButton.disabled = sendersButton.disabled = contactsButton.disabled = false; stopButton.disabled = true;
-        await Swal.fire({title: 'Suivi interrompu', text: error.message, icon: 'error'});
+        await manualAlert.fire({title: 'Suivi interrompu', text: error.message, icon: 'error'});
     } finally { polling = false; }
 }
 async function startManual(aiOnly, sendersOnly = false, contactsOnly = false) {
     if (runButton.disabled) return;
-    if (aiOnly) {
-        for (const name of (sendersOnly ? ['host1', 'user1', 'sent_folder', 'sent_limit'] : ['host1', 'user1', 'source_folder', 'nPeriodeJours'])) {
-            const field = manualForm.elements[name];
-            if (!field.value.trim() || !field.reportValidity()) {
-                await Swal.fire({title: 'Champ requis', text: 'Vérifiez la source, le dossier et la période.', icon: 'error'});
-                field.focus(); return;
-            }
-        }
-    }
+    const fields = aiOnly ? (sendersOnly ? ['host1', 'user1', 'sent_folder', 'sent_limit'] : ['host1', 'user1', 'source_folder', 'nPeriodeJours']) : ['host1', 'user1', 'host2', 'user2', 'transfer_days'];
+    if (!await validateManualFields(fields)) return;
     runButton.disabled = aiButton.disabled = sendersButton.disabled = contactsButton.disabled = true;
     try {
         if (!sendersOnly && (aiOnly ? manualForm.elements.ai_mode.value === 'move' : manualForm.elements.delete1.checked || manualForm.elements.delete2.checked)) {
-            const result = await Swal.fire({title: aiOnly ? 'Confirmer le tri IA' : 'Confirmer les suppressions de messages', text: aiOnly ? 'Les messages détectés seront déplacés vers les quarantaines de la source. Aucun transfert vers la destination.' : 'Les options choisies peuvent supprimer définitivement des emails. Vérifiez les boîtes source et destination.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Lancer avec ces options', cancelButtonText: 'Annuler', focusCancel: true});
+            const result = await manualAlert.fire({title: aiOnly ? 'Confirmer le tri IA' : 'Confirmer les suppressions de messages', text: aiOnly ? 'Les messages détectés seront déplacés vers les quarantaines de la source. Aucun transfert vers la destination.' : 'Les options choisies peuvent supprimer définitivement des emails. Vérifiez les boîtes source et destination.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Lancer avec ces options', cancelButtonText: 'Annuler', focusCancel: true});
             if (!result.isConfirmed) { runButton.disabled = aiButton.disabled = sendersButton.disabled = contactsButton.disabled = false; return; }
         }
         const body = new FormData(manualForm);
@@ -67,10 +93,12 @@ async function startManual(aiOnly, sendersOnly = false, contactsOnly = false) {
         stopButton.disabled = false;
         showToast(result.message);
         setTimeout(pollManual, 250);
-    } catch (error) { runButton.disabled = aiButton.disabled = sendersButton.disabled = contactsButton.disabled = false; document.getElementById('manual-status').textContent = 'Lancement impossible'; await Swal.fire({title: 'Lancement impossible', text: error.message, icon: 'error'}); }
+    } catch (error) { runButton.disabled = aiButton.disabled = sendersButton.disabled = contactsButton.disabled = false; document.getElementById('manual-status').textContent = 'Lancement impossible'; await manualAlert.fire({title: 'Lancement impossible', text: error.message, icon: 'error'}); }
 }
 manualForm.addEventListener('submit', event => {
-    event.preventDefault(); startManual(false);
+    event.preventDefault();
+    if (document.activeElement?.closest('#contact-table')) return;
+    startManual(false);
 });
 aiButton.addEventListener('click', () => startManual(true));
 sendersButton.addEventListener('click', () => startManual(true, true));
@@ -93,42 +121,62 @@ stopButton.addEventListener('click', async () => {
     try {
         const body = new FormData(); body.set('abort', 'on'); body.set('run_id', runId);
         await apiPost('/cgi-bin/imapsync', body); showToast('Arrêt demandé', 'info');
-    } catch (error) { stopButton.disabled = false; await Swal.fire({title: 'Arrêt impossible', text: error.message, icon: 'error'}); }
+    } catch (error) { stopButton.disabled = false; await manualAlert.fire({title: 'Arrêt impossible', text: error.message, icon: 'error'}); }
 });
 let contactsRunId = null;
+let contactTable = null;
 const contactFields = ['email', 'display_name', 'first_name', 'last_name', 'company', 'phone'];
+function cleanContactName(value) {
+    let name = String(value || '').trim();
+    const pairs = {"'": "'", '"': '"', '«': '»', '“': '”', '‘': '’'};
+    while (name.length >= 2 && pairs[name[0]] === name.at(-1)) name = name.slice(1, -1).trim();
+    return name;
+}
+function contactCount() {
+    if (!contactTable) return;
+    document.getElementById('contact-count').textContent = contactTable.getSelectedData().length + ' sélectionnés sur ' + contactTable.getDataCount() + ' contacts.';
+}
 function showContacts(contacts, id) {
     contactsRunId = id;
-    const table = document.querySelector('#contact-table tbody');
-    table.replaceChildren();
-    for (const contact of contacts) {
-        const row = table.insertRow();
-        const check = document.createElement('input');
-        check.type = 'checkbox';
-        check.checked = true;
-        check.setAttribute('aria-label', 'Exporter ' + contact.email);
-        row.insertCell().append(check);
-        for (const key of contactFields) {
-            const input = document.createElement('input');
-            input.value = contact[key] || '';
-            input.dataset.field = key;
-            input.maxLength = key === 'email' ? 254 : 200;
-            input.setAttribute('aria-label', key + ' : ' + contact.email);
-            row.insertCell().append(input);
-        }
-        row.insertCell().textContent = contact.source || '';
-    }
-    document.getElementById('contact-count').textContent = contacts.length + ' contacts à vérifier.';
     document.getElementById('contact-results').hidden = false;
+    if (contactTable) contactTable.destroy();
+    const data = contacts.map((contact, index) => ({...contact, _id: index + 1,
+        display_name: cleanContactName(contact.display_name), first_name: cleanContactName(contact.first_name), last_name: cleanContactName(contact.last_name)}));
+    contactTable = new Tabulator('#contact-table', {
+        data, index: '_id', height: '440px', layout: 'fitDataStretch', editTriggerEvent: 'click',
+        selectableRows: 'highlight', selectableRowsPersistence: true,
+        placeholder: 'Aucun contact à afficher',
+        columnDefaults: {formatter: 'plaintext', headerFilter: 'input', minWidth: 140},
+        columns: [
+            {title: 'Exporter', formatter: 'rowSelection', titleFormatter: 'rowSelection', headerSort: false, headerFilter: false,
+                width: 85, minWidth: 85, hozAlign: 'center', cellClick: (event, cell) => cell.getRow().toggleSelect()},
+            ...[
+                ['email', 'Email'], ['display_name', 'Nom affiché'], ['first_name', 'Prénom'],
+                ['last_name', 'Nom'], ['company', 'Société'], ['phone', 'Téléphone']
+            ].map(([field, title]) => ({field, title, editor: 'input', editorParams: {elementAttributes: {maxlength: field === 'email' ? '254' : '200'}},
+                ...(field.includes('name') ? {mutator: cleanContactName} : {})})),
+            {field: 'source', title: 'Information trouvée dans', editor: false}
+        ]
+    });
+    contactTable.on('tableBuilt', () => {contactTable.selectRow(); contactCount();});
+    contactTable.on('rowSelectionChanged', contactCount);
 }
+document.getElementById('manual-workspace').addEventListener('tabs:changed', () => {
+    if (contactTable && !document.getElementById('manual-senders').hidden) requestAnimationFrame(() => contactTable.redraw(true));
+});
+document.getElementById('bt-select-contacts').addEventListener('click', () => contactTable?.selectRow());
+document.getElementById('bt-deselect-contacts').addEventListener('click', () => contactTable?.deselectRow());
+document.getElementById('contact-table').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.matches('input')) event.preventDefault();
+});
 document.getElementById('bt-download-contacts').addEventListener('click', async event => {
     const button = event.currentTarget;
-    const rows = [...document.querySelectorAll('#contact-table tbody tr')].filter(row => row.querySelector('[type=checkbox]').checked);
-    if (!rows.length) {
+    const selected = contactTable ? contactTable.getSelectedData() : [];
+    if (!selected.length) {
         showToast('Cochez au moins un contact.', 'info');
         return;
     }
-    const contacts = rows.map(row => Object.fromEntries([...row.querySelectorAll('[data-field]')].map(input => [input.dataset.field, input.value])));
+    const contacts = selected.map(contact => Object.fromEntries(contactFields.map(field => [field, contact[field] || ''])));
     button.disabled = true;
     try {
         const body = new FormData();
@@ -144,7 +192,7 @@ document.getElementById('bt-download-contacts').addEventListener('click', async 
         setTimeout(() => URL.revokeObjectURL(url), 10000);
         showToast('Fichier vCard téléchargé');
     } catch (error) {
-        await Swal.fire({title: 'Export impossible', text: error.message, icon: 'error'});
+        await manualAlert.fire({title: 'Export impossible', text: error.message, icon: 'error'});
     } finally {
         button.disabled = false;
     }
@@ -187,6 +235,7 @@ folderButton.addEventListener('click', async () => {
         folderActions.hidden = !folders.length;
     } catch (error) {
         folderStatus.textContent = error.message;
+        await manualAlert.fire({title: 'Extraction impossible', text: error.message, icon: 'error', confirmButtonText: 'Fermer'});
     } finally {
         folderButton.disabled = false;
     }
@@ -203,7 +252,7 @@ document.getElementById('bt-copy-folders').addEventListener('click', async () =>
         await navigator.clipboard.writeText(rules.join('\n'));
         showToast('Exclusions copiées');
     } catch (_) {
-        await Swal.fire({title: 'Exclusions à copier', input: 'textarea', inputValue: rules.join('\n'),
+        await manualAlert.fire({title: 'Exclusions à copier', input: 'textarea', inputValue: rules.join('\n'),
                          inputAttributes: {readonly: 'readonly'}, confirmButtonText: 'Fermer'});
     }
 });
@@ -213,10 +262,11 @@ document.getElementById('bt-add-folders').addEventListener('click', () => {
     const field = manualForm.elements.folder_exclusions;
     const combined = [...new Set([...field.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean), ...rules])];
     if (combined.length > 40 || combined.join('\n').length > 8000) {
-        showToast('La liste accepte au plus 40 motifs et 8 000 caractères.', 'error');
+        manualAlert.fire({title: 'Trop d’exclusions', text: 'La liste accepte au plus 40 motifs et 8 000 caractères.', icon: 'error', confirmButtonText: 'Fermer'});
         return;
     }
     field.value = combined.join('\n');
+    revealManualField(field);
     field.focus();
     showToast('Exclusions ajoutées au transfert manuel');
 });
