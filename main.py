@@ -26,12 +26,13 @@ from ai_quotas import MISTRAL_CATALOG
 from ai_preprocessing import preprocess, PreprocessingError, TECHNICAL_FOLDER_EXCLUDE, AI_ENGINES, provider_model
 from run_logging import RunMetrics
 from sender_export import extract_senders, extract_folders
+from contacts_export import vcards, validate_contacts
 from mail_verdict_service import SERVICE_ID, process_mailbox, smtp_settings, send_verdict_smtp, test_imap_connection, transport_error, inspect_verdict_mailbox
 from rspamd_client import DEFAULTS as RSPAMD_DEFAULTS, settings_from_form as rspamd_settings
 from audit_logging import audit, client_ip, normalized_ip
 from sender_rules import KINDS, parse_import, EMAIL
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import Response, JSONResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -1307,7 +1308,7 @@ async def manual_sync(request: Request):
         raise HTTPException(400, "Utilisez les options proposées ; les arguments libres ne sont pas autorisés")
     if any(p["owner"] == request.state.user["email"] and key.startswith("manual-") for key, p in processes.items()):
         raise HTTPException(409, "Une synchronisation manuelle est déjà en cours dans votre espace")
-    sender_export = form.get("action") == "senders"
+    sender_export = form.get("action") in {"senders", "contacts"}
     ai_only = form.get("action") == "ai" or sender_export
     account = {"id": "manual-" + secrets.token_hex(12), "owner": request.state.user["email"], "label": "Synchronisation manuelle"}
     source = str(form.get("saved_source", ""))
@@ -1353,7 +1354,8 @@ async def manual_sync(request: Request):
         if not folder or len(folder) > 255 or not folder.isascii() or any(ord(c) < 32 or ord(c) == 127 for c in folder):
             raise HTTPException(400, "Dossier Envoyés invalide (nom IMAP ASCII)")
         account.update(sent_folder=folder, sent_limit=limit, sent_auto=form.get("sent_auto") == "on")
-        account.update(label="Extraction des destinataires envoyés", sender_export=True, bActiverSynchro=False,
+        account.update(label="Extraction avancée des contacts" if form.get("action") == "contacts" else "Extraction des destinataires envoyés",
+                       contact_export=form.get("action") == "contacts", sender_export=True, bActiverSynchro=False,
                        exclude_whitelist=form.get("exclude_whitelist") == "on")
     elif ai_only:
         engine = str(form.get("sMoteurIA", "Mistral"))
@@ -1426,7 +1428,15 @@ async def execute_sender_export(account, actor):
         persist()
     try:
         addresses, scanned = await extract_senders(account, whitelist, active, progress)
-        run.update(status='Succès', log=';\n'.join(addresses), sender_count=len(addresses), scanned_messages=scanned, resolved_sent_folder=account.get('resolved_sent_folder', account.get('sent_folder')), sent_total_messages=account.get('sent_total_messages'))
+        advanced = account.get('contact_export', False)
+        if advanced:
+            run['contacts'] = addresses
+            run['contact_export'] = True
+        text = ('Contacts extraits : ' + str(len(addresses)) +
+                '. Vérifiez les coordonnées avant de télécharger la vCard.' +
+                (' Coordonnées complémentaires non examinées pour ' + str(account['contact_bodies_skipped']) +
+                 ' message(s) de plus de 256 Kio.' if account.get('contact_bodies_skipped') else '')) if advanced else ';\n'.join(addresses)
+        run.update(status='Succès', log=text, sender_count=len(addresses), scanned_messages=scanned, resolved_sent_folder=account.get('resolved_sent_folder', account.get('sent_folder')), sent_total_messages=account.get('sent_total_messages'))
     except asyncio.CancelledError:
         run.update(status='Annulée', log='Extraction interrompue par le service.')
         raise
@@ -1439,6 +1449,24 @@ async def execute_sender_export(account, actor):
         processes.pop(account['id'], None)
         audit('MANUAL_SENDERS_FINISHED', actor, level='INFO' if run['status'] == 'Succès' else 'ERROR',
               run_id=run['id'], status=run['status'], sender_count=run['sender_count'])
+
+
+@app.post("/manual/contacts/{run_id}/vcard")
+async def export_contacts_vcard(request: Request, run_id: str):
+    run = run_for(request, load_config(), run_id)
+    if not run.get("contact_export") or run["status"] != "Succès":
+        raise HTTPException(400, "Aucune extraction de contacts terminée pour cette exécution.")
+    form = await request.form()
+    payload = str(form.get("contacts", ""))
+    if len(payload) > 2000000:
+        raise HTTPException(400, "Export trop volumineux : réduisez la sélection.")
+    try:
+        contacts = validate_contacts(json.loads(payload))
+        data = vcards(contacts)
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Vérifiez les adresses et les champs sélectionnés (200 caractères maximum par champ).") from None
+    return Response(data, media_type="text/vcard; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="contacts.vcf"', "Cache-Control": "no-store"})
 
 
 @app.get("/api/logs/{run_id}")
@@ -1454,6 +1482,7 @@ async def poll_run(request: Request, run_id: str):
     run = run_for(request, load_config(), run_id)
     return {"status": run["status"], "log": run["log"], "finished": run["status"] != "Synchronisation...",
             "scanned_messages": run.get("scanned_messages", 0), "resolved_sent_folder": run.get("resolved_sent_folder", ""), "sent_total_messages": run.get("sent_total_messages"),
+            "contact_export": run.get("contact_export", False), "contacts": run.get("contacts", []) if run.get("status") == "Succès" else [],
             "sender_export": run.get("sender_export", False), "sender_count": run.get("sender_count", 0)}
 
 

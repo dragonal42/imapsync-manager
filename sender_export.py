@@ -9,6 +9,7 @@ from email.parser import BytesParser
 
 from ai_preprocessing import PreprocessingError, quote_mailbox
 from sender_rules import EMAIL
+from contacts_export import recipients, enrich_contacts, merge_contacts
 
 
 def addresses_from_header(raw):
@@ -90,6 +91,8 @@ async def extract_senders(account, whitelist, active, progress):
         if active['cancelled']:
             raise PreprocessingError('Extraction arrêtée ; aucune liste importée.')
     addresses, scanned = set(), 0
+    advanced = account.get("contact_export", False)
+    contacts = {}
     try:
         stopped()
         client = await call(imaplib.IMAP4_SSL, account['host1'], port=993,
@@ -125,13 +128,42 @@ async def extract_senders(account, whitelist, active, progress):
             for item in data:
                 if isinstance(item, tuple) and isinstance(item[1], bytes):
                     addresses.update(addresses_from_header(item[1]) - whitelist)
-            scanned += len(batch)
+                    if advanced:
+                        merge_contacts(contacts, recipients(item[1], whitelist))
+            if advanced:
+                for uid in batch:
+                    stopped()
+                    stage = f'Lecture des coordonnées (UID {uid.decode()})'
+                    metadata = checked(await call(client.uid, 'FETCH', uid, '(RFC822.SIZE)'))
+                    size_row = b' '.join(row for row in metadata if isinstance(row, bytes))
+                    size = re.search(rb'RFC822.SIZE (\d+)', size_row)
+                    if not size:
+                        raise failure('taille du message absente')
+                    if int(size[1]) > 262144:
+                        account['contact_bodies_skipped'] = account.get('contact_bodies_skipped', 0) + 1
+                        scanned += 1
+                        continue
+                    message_rows = checked(await call(client.uid, 'FETCH', uid, '(BODY.PEEK[])'))
+                    bodies = [row[1] for row in message_rows if isinstance(row, tuple) and isinstance(row[1], bytes)]
+                    if len(bodies) != 1 or len(bodies[0]) > 262144:
+                        raise failure('message incomplet ou trop volumineux')
+                    raw = bodies[0]
+                    wanted = recipients(raw, whitelist)
+                    merge_contacts(contacts, wanted)
+                    additions = enrich_contacts(raw, set(wanted))
+                    merge_contacts(contacts, additions)
+                    scanned += 1
+                    progress(f'Contacts trouvés : {len(contacts)} | Messages examinés : {scanned}/{len(uids)}')
+            else:
+                scanned += len(batch)
             progress(f'Dossier : {folder} | Messages examinés : {scanned}/{len(uids)} | Destinataires uniques : {len(addresses)}')
         stopped()
-        return sorted(addresses), scanned
+        return ([contacts[email] for email in sorted(contacts)] if advanced else sorted(addresses)), scanned
     except (imaplib.IMAP4.error, OSError) as exc:
         raise failure(f'{type(exc).__name__} | {exc}') from None
-    except (ValueError, TypeError, IndexError):
+    except (ValueError, TypeError, IndexError) as error:
+        if 'Trop de contacts' in str(error):
+            raise PreprocessingError('Plus de 5 000 contacts trouvés : réduisez le nombre de messages à examiner.') from None
         raise failure('réponse IMAP invalide ou inattendue') from None
     finally:
         if client:

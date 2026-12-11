@@ -489,3 +489,5 @@ select {
 .folder-exclusion-editor ul{padding-inline-start:1.35rem}
 
 .credential-configured{color:#15803d;font-weight:700}.credential-empty{color:#111;font-weight:600}.credential-danger{color:#b91c1c;font-weight:700}
+
+#contact-table input:not([type=checkbox]){min-width:145px;margin:0}#contact-table input[type=checkbox]{width:auto;margin:8px}#contact-table th{white-space:nowrap}#contact-results{margin-top:24px}
