@@ -169,8 +169,9 @@ document.getElementById('bt-deselect-contacts').addEventListener('click', () => 
 document.getElementById('contact-table').addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target.matches('input')) event.preventDefault();
 });
-document.getElementById('bt-download-contacts').addEventListener('click', async event => {
+document.querySelectorAll('[data-contact-export]').forEach(exportButton => exportButton.addEventListener('click', async event => {
     const button = event.currentTarget;
+    const format = button.dataset.contactExport;
     const selected = contactTable ? contactTable.getSelectedData() : [];
     if (!selected.length) {
         showToast('Cochez au moins un contact.', 'info');
@@ -181,22 +182,22 @@ document.getElementById('bt-download-contacts').addEventListener('click', async 
     try {
         const body = new FormData();
         body.set('contacts', JSON.stringify(contacts));
-        const response = await apiPost('/manual/contacts/' + encodeURIComponent(contactsRunId) + '/vcard', body);
+        const response = await apiPost('/manual/contacts/' + encodeURIComponent(contactsRunId) + '/' + format, body);
         const url = URL.createObjectURL(await response.blob());
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'contacts.vcf';
+        link.download = format === 'csv' ? 'contacts.csv' : 'contacts.vcf';
         document.body.append(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
-        showToast('Fichier vCard téléchargé');
+        showToast(format === 'csv' ? 'Fichier Outlook CSV téléchargé' : 'Fichier vCard téléchargé');
     } catch (error) {
         await manualAlert.fire({title: 'Export impossible', text: error.message, icon: 'error'});
     } finally {
         button.disabled = false;
     }
-});
+}));
 if (runId) { runButton.disabled = aiButton.disabled = sendersButton.disabled = contactsButton.disabled = true; pollManual(); }
 
 const folderButton = document.getElementById('bt-folders');

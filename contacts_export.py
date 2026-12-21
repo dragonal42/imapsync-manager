@@ -1,4 +1,6 @@
-"""Conservative local contact extraction and bounded vCard 4.0 export."""
+"""Conservative local contact extraction with vCard and Outlook CSV exports."""
+import csv
+import io
 import re
 from email import policy
 from email.parser import BytesParser
@@ -231,7 +233,8 @@ def vcards(rows):
     for row in validate_contacts(rows):
         name = row["display_name"] or " ".join(filter(None, (row["first_name"], row["last_name"]))) or row["email"]
         lines += ["BEGIN:VCARD", "VERSION:4.0", "FN:" + escape(name)]
-        lines.append("N:" + escape(row["last_name"]) + ";" + escape(row["first_name"]) + ";;;")
+        first = row["first_name"] or (name if not row["last_name"] else "")
+        lines.append("N:" + escape(row["last_name"]) + ";" + escape(first) + ";;;")
         lines.append("EMAIL:" + escape(row["email"]))
         if row["company"]:
             lines.append("ORG:" + escape(row["company"]))
@@ -239,3 +242,16 @@ def vcards(rows):
             lines.append("TEL;VALUE=text:" + escape(row["phone"]))
         lines.append("END:VCARD")
     return ("\r\n".join(fold(line) for line in lines) + "\r\n").encode("utf-8")
+
+
+def outlook_csv(rows):
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow(["First Name", "Last Name", "E-mail Address", "E-mail Display Name", "Company", "Mobile Phone"])
+    for row in validate_contacts(rows):
+        name = row["display_name"] or " ".join(filter(None, (row["first_name"], row["last_name"]))) or row["email"]
+        first = row["first_name"]
+        if not first and not row["last_name"]:
+            first = name
+        writer.writerow([first, row["last_name"], row["email"], name, row["company"], row["phone"]])
+    return output.getvalue().encode("utf-8-sig")

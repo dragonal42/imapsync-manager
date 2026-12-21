@@ -26,7 +26,7 @@ from ai_quotas import MISTRAL_CATALOG
 from ai_preprocessing import preprocess, PreprocessingError, TECHNICAL_FOLDER_EXCLUDE, AI_ENGINES, provider_model
 from run_logging import RunMetrics
 from sender_export import extract_senders, extract_folders
-from contacts_export import vcards, validate_contacts
+from contacts_export import vcards, validate_contacts, outlook_csv
 from mail_verdict_service import SERVICE_ID, process_mailbox, smtp_settings, send_verdict_smtp, test_imap_connection, transport_error, inspect_verdict_mailbox
 from rspamd_client import DEFAULTS as RSPAMD_DEFAULTS, settings_from_form as rspamd_settings
 from audit_logging import audit, client_ip, normalized_ip
@@ -1451,6 +1451,7 @@ async def execute_sender_export(account, actor):
               run_id=run['id'], status=run['status'], sender_count=run['sender_count'])
 
 
+@app.post("/manual/contacts/{run_id}/csv")
 @app.post("/manual/contacts/{run_id}/vcard")
 async def export_contacts_vcard(request: Request, run_id: str):
     run = run_for(request, load_config(), run_id)
@@ -1462,11 +1463,13 @@ async def export_contacts_vcard(request: Request, run_id: str):
         raise HTTPException(400, "Export trop volumineux : réduisez la sélection.")
     try:
         contacts = validate_contacts(json.loads(payload))
-        data = vcards(contacts)
+        is_csv = request.url.path.endswith("/csv")
+        data = outlook_csv(contacts) if is_csv else vcards(contacts)
     except (ValueError, TypeError):
         raise HTTPException(400, "Vérifiez les adresses et les champs sélectionnés (200 caractères maximum par champ).") from None
-    return Response(data, media_type="text/vcard; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="contacts.vcf"', "Cache-Control": "no-store"})
+    extension = "csv" if is_csv else "vcf"
+    return Response(data, media_type="text/csv; charset=utf-8" if is_csv else "text/vcard; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="contacts.{extension}"', "Cache-Control": "no-store"})
 
 
 @app.get("/api/logs/{run_id}")

@@ -83,7 +83,8 @@ def test_advanced_inventory_uses_peek_size_limit_and_never_changes_messages(monk
     assert mailbox.calls[-1][0] == 'LOGOUT'
 
 
-def test_contact_run_download_isolated_and_editable(env, monkeypatch):
+@pytest.mark.parametrize("format", ["vcard", "csv"])
+def test_contact_run_download_isolated_and_editable(env, monkeypatch, format):
     async def extract(account, whitelist, active, progress):
         assert account['contact_export'] and 'host2' not in account
         return [dict(email='alice@example.org', display_name='Alice', first_name='', last_name='',
@@ -95,15 +96,15 @@ def test_contact_run_download_isolated_and_editable(env, monkeypatch):
     run_id = result.json()['run_id']
     run = alice.get('/api/logs/' + run_id).json()
     assert run['contact_export'] and run['finished']
-    endpoint = '/manual/contacts/' + run_id + '/vcard'
+    endpoint = '/manual/contacts/' + run_id + '/' + format
     import json
     payload = {'contacts': json.dumps([{**run['contacts'][0], 'company': 'Corrected'}])}
     assert client('bob@example.com').post(endpoint, data=payload).status_code in {403, 404}
     download = alice.post(endpoint, data=payload)
-    assert download.status_code == 200 and 'ORG:Corrected' in download.text
-    assert download.headers['content-type'].startswith('text/vcard')
+    assert download.status_code == 200 and 'Corrected' in download.text
+    assert download.headers['content-type'].startswith('text/csv' if format == 'csv' else 'text/vcard')
     assert download.headers['cache-control'] == 'no-store'
-    assert 'contacts.vcf' in download.headers['content-disposition']
+    assert ('contacts.csv' if format == 'csv' else 'contacts.vcf') in download.headers['content-disposition']
     assert main.load_config()['runs'][-1]['contacts'][0]['company'] == ''
     assert alice.post(endpoint, data={'contacts':'bad JSON'}).status_code == 400
 
@@ -145,3 +146,22 @@ def test_contacts_keep_newest_name_and_message_order(monkeypatch):
     assert [row['email'] for row in rows] == ['same@example.org', 'recent@example.org', 'old@example.org']
     assert rows[0]['display_name'] == 'Nouveau nom'
     assert [args[0] for cmd, args in mailbox.calls if cmd == 'FETCH' and args[1] == '(BODY.PEEK[])'] == [b'9', b'2']
+
+
+def test_outlook_csv_preserves_email_only_names_accents_and_quoted_fields():
+    import csv
+    import io
+    from contacts_export import outlook_csv
+    rows = [dict(email='loickmarinhoperron@raasc.fr'),
+            dict(email='clajoinie@raasc.fr', display_name='RAA - Cédric LAJOINIE', company='Société, "Test"', phone='+33 6 12 34 56 78'),
+            dict(email='person@example.org', first_name='Stéphane', last_name='Miliano')]
+    content = outlook_csv(rows)
+    assert content.startswith(b'\xef\xbb\xbf')
+    parsed = list(csv.DictReader(io.StringIO(content.decode('utf-8-sig'))))
+    assert len(parsed) == 3
+    assert parsed[0]['First Name'] == parsed[0]['E-mail Address'] == 'loickmarinhoperron@raasc.fr'
+    assert parsed[1]['First Name'] == 'RAA - Cédric LAJOINIE'
+    assert parsed[1]['Company'] == 'Société, "Test"'
+    assert parsed[1]['Mobile Phone'] == '+33 6 12 34 56 78'
+    assert parsed[2]['First Name'] == 'Stéphane' and parsed[2]['Last Name'] == 'Miliano'
+    assert 'N:;loickmarinhoperron@raasc.fr;;;' in vcards([rows[0]]).decode()
