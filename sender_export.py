@@ -123,13 +123,12 @@ async def extract_senders(account, whitelist, active, progress):
         for offset in range(0, len(uids), 100):
             stopped()
             batch = uids[offset:offset + 100]
-            stage = f'Lecture des en-têtes To du dossier {folder} (UID FETCH, lot {offset // 100 + 1})'
-            data = checked(await call(client.uid, 'FETCH', b','.join(batch), '(BODY.PEEK[HEADER.FIELDS (TO)])'))
-            for item in data:
-                if isinstance(item, tuple) and isinstance(item[1], bytes):
-                    addresses.update(addresses_from_header(item[1]) - whitelist)
-                    if advanced:
-                        merge_contacts(contacts, recipients(item[1], whitelist))
+            if not advanced:
+                stage = f'Lecture des en-têtes To du dossier {folder} (UID FETCH, lot {offset // 100 + 1})'
+                data = checked(await call(client.uid, 'FETCH', b','.join(batch), '(BODY.PEEK[HEADER.FIELDS (TO)])'))
+                for item in data:
+                    if isinstance(item, tuple) and isinstance(item[1], bytes):
+                        addresses.update(addresses_from_header(item[1]) - whitelist)
             if advanced:
                 for uid in batch:
                     stopped()
@@ -140,6 +139,11 @@ async def extract_senders(account, whitelist, active, progress):
                     if not size:
                         raise failure('taille du message absente')
                     if int(size[1]) > 262144:
+                        stage = f'Lecture des destinataires (UID {uid.decode()})'
+                        headers = checked(await call(client.uid, 'FETCH', uid, '(BODY.PEEK[HEADER.FIELDS (TO)])'))
+                        for item in headers:
+                            if isinstance(item, tuple) and isinstance(item[1], bytes):
+                                merge_contacts(contacts, recipients(item[1], whitelist))
                         account['contact_bodies_skipped'] = account.get('contact_bodies_skipped', 0) + 1
                         scanned += 1
                         continue
@@ -156,9 +160,11 @@ async def extract_senders(account, whitelist, active, progress):
                     progress(f'Contacts trouvés : {len(contacts)} | Messages examinés : {scanned}/{len(uids)}')
             else:
                 scanned += len(batch)
+            if advanced:
+                addresses.update(contacts)
             progress(f'Dossier : {folder} | Messages examinés : {scanned}/{len(uids)} | Destinataires uniques : {len(addresses)}')
         stopped()
-        return ([contacts[email] for email in sorted(contacts)] if advanced else sorted(addresses)), scanned
+        return (list(contacts.values()) if advanced else sorted(addresses)), scanned
     except (imaplib.IMAP4.error, OSError) as exc:
         raise failure(f'{type(exc).__name__} | {exc}') from None
     except (ValueError, TypeError, IndexError) as error:
