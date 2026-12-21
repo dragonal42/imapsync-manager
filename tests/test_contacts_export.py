@@ -117,3 +117,31 @@ def test_names_lose_surrounding_quotes_without_damaging_internal_apostrophes(wra
     exported = vcards([row]).decode('utf-8')
     assert 'FN:Miliano Stéphane' in exported
     assert 'N:Miliano;Stéphane;;;' in exported
+
+
+def test_contacts_keep_newest_name_and_message_order(monkeypatch):
+    mailbox = Mailbox()
+    def message(to):
+        mail = EmailMessage()
+        mail['To'] = to
+        mail.set_content('Bonjour')
+        return mail.as_bytes()
+    messages = {b'2': message('Ancien nom <same@example.org>, Ancien <old@example.org>'),
+                b'9': message('Nouveau nom <same@example.org>, Récent <recent@example.org>')}
+    def uid(command, *args):
+        mailbox.calls.append((command, args))
+        if command == 'SEARCH':
+            return 'OK', [b'2 9']
+        raw = messages[args[0]]
+        if args[1] == '(RFC822.SIZE)':
+            return 'OK', [b'1 (RFC822.SIZE ' + str(len(raw)).encode() + b')']
+        assert args[1] == '(BODY.PEEK[])'
+        return 'OK', [(b'1', raw)]
+    mailbox.uid = uid
+    monkeypatch.setattr(sender_export.imaplib, 'IMAP4_SSL', lambda *a, **kw: mailbox)
+    rows, count = asyncio.run(sender_export.extract_senders(
+        dict(host1='mail', user1='owner', pass1='secret', contact_export=True), set(), {'cancelled': False}, lambda _: None))
+    assert count == 2
+    assert [row['email'] for row in rows] == ['same@example.org', 'recent@example.org', 'old@example.org']
+    assert rows[0]['display_name'] == 'Nouveau nom'
+    assert [args[0] for cmd, args in mailbox.calls if cmd == 'FETCH' and args[1] == '(BODY.PEEK[])'] == [b'9', b'2']
